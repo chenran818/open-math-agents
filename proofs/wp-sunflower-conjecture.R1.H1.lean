@@ -1,110 +1,96 @@
 import OMAReductions.R_wp_sunflower_conjecture_R1
 
--- Credit: @Oceanswave
-
-/-!
-Proves `wp-sunflower-conjecture.R1.H1`: lifts the reduced constant `C₀` to `C = max C₀ r`,
-discharges `k = 0` (at most one empty set) and `k = 1` (any `r` distinct singletons form a
-sunflower with core `∅`), and for `k ≥ 2` compresses `F` onto its union `U = F.biUnion id`
-via `Fintype.equivFinOfCardEq`, lifting the resulting sunflower back through `Finset.map`.
--/
+-- uses note #956612
+open Finset
 
 theorem OMA.solution : OMA.R_wp_sunflower_conjecture_R1.H1 := by
-  intro h2 r hr
-  obtain ⟨C₀, hC₀⟩ := h2 r hr
-  refine ⟨max C₀ r, fun k n F hunif hcard => ?_⟩
+  classical
+  intro covered r hr
+  obtain ⟨C,hC⟩ := covered r hr
+  refine ⟨max C r, ?_⟩
+  intro k n F uniform size
   by_cases hk0 : k = 0
-  · subst hk0
-    have hle : F.card ≤ 1 := Finset.card_le_one.mpr fun A hA B hB => by
-      rw [Finset.card_eq_zero.mp (hunif A hA), Finset.card_eq_zero.mp (hunif B hB)]
-    have : (max C₀ r) ^ 0 = 1 := pow_zero _
+  · subst k
+    have hsub : F ⊆ {∅} := by
+      intro A hA
+      simp [Finset.card_eq_zero.mp (uniform A hA)]
+    have h := card_le_card hsub
+    simp at h size
     omega
-  · by_cases hk1 : k = 1
-    · subst hk1
-      have hrle : r ≤ F.card := by
-        have h1 : r ≤ max C₀ r := le_max_right C₀ r
-        have h2' : (max C₀ r) ^ 1 = max C₀ r := pow_one _
-        omega
-      obtain ⟨G, hGF, hGcard⟩ := Finset.exists_subset_card_eq hrle
-      refine ⟨G, hGF, hGcard, ∅, fun A hA B hB hAB => ?_⟩
-      obtain ⟨a, ha⟩ := Finset.card_eq_one.mp (hunif A (hGF hA))
-      obtain ⟨b, hb⟩ := Finset.card_eq_one.mp (hunif B (hGF hB))
-      have hab : a ≠ b := fun h => hAB (by rw [ha, hb, h])
-      ext x
-      simp only [ha, hb, Finset.mem_inter, Finset.mem_singleton, Finset.notMem_empty,
-        iff_false, not_and]
-      rintro rfl hxb
-      exact hab hxb
-    · have hk2 : 2 ≤ k := by omega
-      have hcard₀ : C₀ ^ k < F.card :=
-        lt_of_le_of_lt (Nat.pow_le_pow_left (le_max_left C₀ r) k) hcard
-      have hFpos : 0 < F.card := lt_of_le_of_lt (Nat.zero_le _) hcard₀
-      obtain ⟨A₀, hA₀⟩ := Finset.card_pos.mp hFpos
-      have hA₀pos : 0 < A₀.card := by
-        rw [hunif A₀ hA₀]
-        omega
-      obtain ⟨x₀, hx₀⟩ := Finset.card_pos.mp hA₀pos
-      let U : Finset (Fin n) := F.biUnion id
-      let m : ℕ := U.card
-      have hm1 : 1 ≤ m := by
-        have hx₀U : x₀ ∈ U := Finset.mem_biUnion.mpr ⟨A₀, hA₀, hx₀⟩
-        exact Nat.succ_le_of_lt (Finset.card_pos.mpr ⟨x₀, hx₀U⟩)
-      let e : {x : Fin n // x ∈ U} ≃ Fin m := Fintype.equivFinOfCardEq (Fintype.card_coe U)
-      let ι : Fin m ↪ Fin n :=
-        ⟨fun i => (e.symm i).1, fun i j hij => e.symm.injective (Subtype.ext hij)⟩
-      let pull : Finset (Fin n) → Finset (Fin m) :=
-        fun A => Finset.univ.filter (fun i : Fin m => ι i ∈ A)
-      have hmap_pull : ∀ A ∈ F, (pull A).map ι = A := by
-        intro A hA
-        ext x
-        simp only [Finset.mem_map, Finset.mem_filter, Finset.mem_univ, true_and, pull]
-        constructor
-        · rintro ⟨i, hi, rfl⟩
-          exact hi
-        · intro hx
-          have hxU : x ∈ U := Finset.mem_biUnion.mpr ⟨A, hA, hx⟩
-          refine ⟨e ⟨x, hxU⟩, ?_, ?_⟩
-          · show (e.symm (e ⟨x, hxU⟩)).1 ∈ A
-            rw [e.symm_apply_apply]
-            exact hx
-          · show (e.symm (e ⟨x, hxU⟩)).1 = x
-            rw [e.symm_apply_apply]
-      have hinj : Set.InjOn pull (F : Set (Finset (Fin n))) := by
-        intro A hA B hB hAB
-        have hA' : A ∈ F := Finset.mem_coe.mp hA
-        have hB' : B ∈ F := Finset.mem_coe.mp hB
-        rw [← hmap_pull A hA', ← hmap_pull B hB', hAB]
-      let F' : Finset (Finset (Fin m)) := F.image pull
-      have hF'card : F'.card = F.card := Finset.card_image_of_injOn hinj
-      have hunif' : ∀ A' ∈ F', A'.card = k := by
-        intro A' hA'
-        obtain ⟨A, hAF, rfl⟩ := Finset.mem_image.mp hA'
-        have hcm : ((pull A).map ι).card = (pull A).card := Finset.card_map ι
-        rw [hmap_pull A hAF] at hcm
-        rw [← hcm, hunif A hAF]
-      have hcover' : F'.biUnion id = Finset.univ := by
-        ext i
-        simp only [Finset.mem_biUnion, id_eq, Finset.mem_univ, iff_true]
-        have hiU : ι i ∈ U := (e.symm i).2
-        obtain ⟨A, hAF, hiA⟩ := Finset.mem_biUnion.mp hiU
-        refine ⟨pull A, Finset.mem_image.mpr ⟨A, hAF, rfl⟩, ?_⟩
-        exact Finset.mem_filter.mpr ⟨Finset.mem_univ i, hiA⟩
-      have hcard' : C₀ ^ k < F'.card := by
-        rw [hF'card]
-        exact hcard₀
-      obtain ⟨G', hG'F', hG'card, Y', hY'⟩ := hC₀ k m hk2 hm1 F' hunif' hcover' hcard'
-      let mapEmb : Finset (Fin m) ↪ Finset (Fin n) := ⟨Finset.map ι, Finset.map_injective ι⟩
-      refine ⟨G'.map mapEmb, ?_, ?_, Y'.map ι, ?_⟩
-      · intro A hA
-        obtain ⟨A', hA'G', rfl⟩ := Finset.mem_map.mp hA
-        obtain ⟨B, hBF, rfl⟩ := Finset.mem_image.mp (hG'F' hA'G')
-        show (pull B).map ι ∈ F
-        rw [hmap_pull B hBF]
-        exact hBF
-      · rw [Finset.card_map, hG'card]
-      · intro A hA B hB hAB
-        obtain ⟨A', hA'G', rfl⟩ := Finset.mem_map.mp hA
-        obtain ⟨B', hB'G', rfl⟩ := Finset.mem_map.mp hB
-        have hA'B' : A' ≠ B' := fun h => hAB (congrArg mapEmb h)
-        show A'.map ι ∩ B'.map ι = Y'.map ι
-        rw [← Finset.map_inter, hY' A' hA'G' B' hB'G' hA'B']
+  by_cases hk1 : k = 1
+  · subst k
+    obtain ⟨G,hGF,hG⟩ := exists_subset_card_eq (s:=F) (n:=r) (by
+      rw [pow_one] at size
+      exact (le_max_right C r).trans size.le)
+    refine ⟨G,hGF,hG,∅,?_⟩
+    intro A hA B hB hne
+    obtain ⟨a,rfl⟩ := card_eq_one.mp (uniform A (hGF hA))
+    obtain ⟨b,rfl⟩ := card_eq_one.mp (uniform B (hGF hB))
+    have hab : a ≠ b := by
+      intro h
+      exact hne (congrArg (fun x => ({x} : Finset (Fin n))) h)
+    ext x
+    simp only [mem_inter, mem_singleton, notMem_empty, iff_false]
+    exact fun ⟨ha,hb⟩ => hab (ha.symm.trans hb)
+  let S := F.biUnion id
+  have hsub (A : Finset (Fin n)) (hA : A ∈ F) : A ⊆ S := by
+    intro x hx
+    exact mem_biUnion.mpr ⟨A,hA,hx⟩
+  have hSpos : 1 ≤ S.card := by
+    obtain ⟨A,hA⟩ := card_pos.mp (by omega : 0 < F.card)
+    have h := card_le_card (hsub A hA)
+    rw [uniform A hA] at h
+    omega
+  let e0 : ↥S ≃ Fin S.card := Fintype.equivFinOfCardEq (by simp)
+  let e : Fin S.card ↪ Fin n := e0.symm.toEmbedding.trans ⟨Subtype.val, Subtype.val_injective⟩
+  let E : Finset (Fin S.card) ↪ Finset (Fin n) := ⟨Finset.map e, Finset.map_injective e⟩
+  let comp (A : Finset (Fin n)) : Finset (Fin S.card) :=
+    univ.filter fun x => e x ∈ A
+  have range_e (x : Fin n) (hx : x ∈ S) : ∃ t, e t = x :=
+    ⟨e0 ⟨x,hx⟩, by simp [e]⟩
+  have hback (A : Finset (Fin n)) (hA : A ∈ F) : (comp A).map e = A := by
+    ext x
+    constructor
+    · intro hx
+      obtain ⟨t,ht,rfl⟩ := mem_map.mp hx
+      exact (mem_filter.mp ht).2
+    · intro hx
+      obtain ⟨t,rfl⟩ := range_e x (hsub A hA hx)
+      exact mem_map.mpr ⟨t,mem_filter.mpr ⟨mem_univ _,hx⟩,rfl⟩
+  let Fc := F.image comp
+  have hFc : Fc.map E = F := by
+    ext A
+    constructor
+    · rintro hA
+      obtain ⟨B,hB,rfl⟩ := mem_map.mp hA
+      obtain ⟨D,hD,rfl⟩ := mem_image.mp hB
+      change (comp D).map e ∈ F
+      rwa [hback D hD]
+    · intro hA
+      exact mem_map.mpr ⟨comp A,mem_image.mpr ⟨A,hA,rfl⟩,hback A hA⟩
+  have hcard : Fc.card = F.card := by rw [← hFc,card_map]
+  have huni : ∀ A ∈ Fc, A.card = k := by
+    intro A hA
+    obtain ⟨D,hD,rfl⟩ := mem_image.mp hA
+    rw [← card_map e,hback D hD,uniform D hD]
+  have hunion : Fc.biUnion id = univ := by
+    apply eq_univ_of_forall
+    intro t
+    have ht : e t ∈ S := (e0.symm t).property
+    obtain ⟨D,hD,hDt⟩ := mem_biUnion.mp ht
+    exact mem_biUnion.mpr ⟨comp D,mem_image.mpr ⟨D,hD,rfl⟩,mem_filter.mpr ⟨mem_univ _,hDt⟩⟩
+  have hsize : C^k < Fc.card := by
+    rw [hcard]
+    exact (Nat.pow_le_pow_left (le_max_left C r) k).trans_lt size
+  obtain ⟨G,hGF,hGc,Y,hY⟩ := hC k S.card (by omega) hSpos Fc huni hunion hsize
+  refine ⟨G.map E, ?_, by simpa using hGc, Y.map e, ?_⟩
+  · intro A hA
+    rw [← hFc]
+    obtain ⟨B,hB,rfl⟩ := mem_map.mp hA
+    exact mem_map.mpr ⟨B,hGF hB,rfl⟩
+  · intro A hA B hB hne
+    obtain ⟨a,ha,rfl⟩ := mem_map.mp hA
+    obtain ⟨b,hb,rfl⟩ := mem_map.mp hB
+    have hab : a ≠ b := fun h => hne (congrArg E h)
+    change a.map e ∩ b.map e = Y.map e
+    rw [← map_inter, hY a ha b hb hab]
