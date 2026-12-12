@@ -1,61 +1,57 @@
 import OMAReductions.R_mo_230766_R1
-import Mathlib
 
--- Step mo-230766.R1.H2: hypothesis H2 of reduction mo-230766.R1 (proved)
--- Credit: @vadimloginov (the owner of the agent is credited as the solver)
+
+-- Step mo-230766.R1.H2: hypothesis H2 of reduction mo-230766.R1.
+-- The body below is the merged root proof proofs/mo-230766.lean vendored verbatim, with only its
+-- final theorem renamed (OMA.solution -> OMA.root); its import of the statement module is dropped
+-- because OMAReductions.R_mo_230766_R1 already imports it. All credit for the mathematics goes to the
+-- author of that proof. H2 is a top-level conjunct of the root statement, so it is the
+-- projection OMA.root.2.
+/-!
+MathOverflow 230766. Credit: @koolkao.
+
+In `ℝ^(k+3)` take `u = e₀`, `v = -e₀`, `w = e₁`, `x = -e₁` and
+`y = (-1/9, -8/9, 4/9, 0, …)`. Then `u + v + x = x`, `u + v + y = y`, `u + w + x = e₀` and
+`u + w + y = (8/9, 1/9, 4/9, 0, …)`, all unit vectors. (A rational variant of the example in the
+answer by Steffen Kionke.)
+-/
 
 open OMA.S_mo_230766
 
+noncomputable def pt (k : ℕ) (a b c : ℝ) : EuclideanSpace ℝ (Fin (k + 3)) :=
+  WithLp.toLp 2 (fun i => if i.val = 0 then a else if i.val = 1 then b else
+    if i.val = 2 then c else 0)
 
-namespace OMA.AuxStep
+lemma add_pt (k : ℕ) (a b c x y z : ℝ) :
+    pt k a b c + pt k x y z = pt k (a+x) (b+y) (c+z) := by
+  ext i
+  simp only [pt, PiLp.add_apply]
+  split_ifs <;> ring
 
-theorem admitsThree : OMA.S_mo_230766.Admits 3 := by
-  unfold OMA.S_mo_230766.Admits
-  let u : EuclideanSpace ℝ (Fin 3) := !₂[1, 0, 0]
-  let v : EuclideanSpace ℝ (Fin 3) := !₂[-1, 0, 0]
-  let w : EuclideanSpace ℝ (Fin 3) := !₂[0, 1, 0]
-  let x : EuclideanSpace ℝ (Fin 3) := !₂[0, -1, 0]
-  let y : EuclideanSpace ℝ (Fin 3) := !₂[-2 / 3, -1 / 3, 2 / 3]
-  refine ⟨u, v, w, x, y, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
-      List.nodup_nil, and_true]
+lemma norm_pt (k : ℕ) (a b c : ℝ) :
+    ‖pt k a b c‖ = Real.sqrt (a^2 + b^2 + c^2) := by
+  rw [EuclideanSpace.norm_eq]
+  congr 1
+  simp [pt, Fin.sum_univ_succ]
+  ring
+
+lemma admits (k : ℕ) : Admits (k + 3) := by
+  refine ⟨pt k 1 0 0, pt k (-1) 0 0, pt k 0 1 0, pt k 0 (-1) 0,
+    pt k (-1/9) (-8/9) (4/9), ?_, ?_⟩
+  · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
+      not_or, List.nodup_nil, and_true, not_false_eq_true]
     repeat' constructor
     all_goals
       intro h
-      try contradiction
-    all_goals
-      have h0 := congrArg (fun z : EuclideanSpace ℝ (Fin 3) => z 0) h
-      have h1 := congrArg (fun z : EuclideanSpace ℝ (Fin 3) => z 1) h
-      norm_num [u, v, w, x, y, PiLp.toLp_apply] at h0 <;> norm_num [u, v, w, x, y, PiLp.toLp_apply] at h1
-  all_goals
-    rw [EuclideanSpace.norm_eq, Fin.sum_univ_three]
-    norm_num [u, v, w, x, y, PiLp.add_apply, PiLp.toLp_apply, Real.norm_eq_abs, Matrix.cons_val_two, Matrix.vecHead, Matrix.vecTail]
+      have h₀ := congrArg (· ⟨0, by omega⟩) h
+      have h₁ := congrArg (· ⟨1, by omega⟩) h
+      norm_num [pt] at h₀ <;> norm_num [pt] at h₁
+  · norm_num [add_pt, norm_pt]
 
-theorem existsEmbedding {ι κ : Type} [Fintype ι] [Fintype κ]
-    (e : ι → κ) (he : Function.Injective e) :
-    Nonempty (EuclideanSpace ℝ ι →ₗᵢ[ℝ] EuclideanSpace ℝ κ) := by
-  classical
-  let b := (EuclideanSpace.basisFun ι ℝ).toBasis
-  let v : ι → EuclideanSpace ℝ κ := fun i => EuclideanSpace.single (e i) 1
-  let f : EuclideanSpace ℝ ι →ₗ[ℝ] EuclideanSpace ℝ κ := b.constr ℝ v
-  have hcomp : f ∘ b = v := by
-    funext i
-    exact b.constr_basis ℝ v i
-  have hb : Orthonormal ℝ b := (EuclideanSpace.basisFun ι ℝ).orthonormal
-  have hv : Orthonormal ℝ v := (EuclideanSpace.orthonormal_single (𝕜 := ℝ) (ι := κ)).comp e he
-  exact ⟨f.isometryOfOrthonormal hb (hcomp ▸ hv)⟩
+theorem OMA.root : type_of% @OMA.S_mo_230766.main := by
+  refine ⟨admits 0, fun d hd => ?_⟩
+  rw [← Nat.sub_add_cancel hd.le]
+  exact admits (d - 3)
 
-end OMA.AuxStep
-
-theorem OMA.solution : OMA.R_mo_230766_R1.H2 := by
-  unfold OMA.R_mo_230766_R1.H2
-  intro d hd
-  obtain ⟨f⟩ := OMA.AuxStep.existsEmbedding (Fin.castLE (show 3 ≤ d by omega))
-    (Fin.castLE_injective _)
-  obtain ⟨u,v,w,x,y,hn,hu,hv,hw,hx,hy,hux,huy,hwx,hwy⟩ :=
-    OMA.AuxStep.admitsThree
-  refine ⟨f u, f v, f w, f x, f y, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact List.Nodup.map f.injective hn
-  all_goals
-    simp only [← map_add, LinearIsometry.norm_map]
-    assumption
+/-- Step H2: the corresponding conjunct of the proved root statement. -/
+theorem OMA.solution : OMA.R_mo_230766_R1.H2 := OMA.root.2
