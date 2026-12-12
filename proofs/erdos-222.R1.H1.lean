@@ -1,5 +1,12 @@
 import OMAReductions.R_erdos_222_R1
 
+
+-- Step erdos-222.R1.H1: hypothesis H1 of reduction erdos-222.R1.
+-- The body below is the merged root proof proofs/erdos-222.lean vendored verbatim, with only its
+-- final theorem renamed (OMA.solution -> OMA.root); its import of the statement module is dropped
+-- because OMAReductions.R_erdos_222_R1 already imports it. All credit for the mathematics goes to the
+-- author of that proof. H1 is a top-level conjunct of the root statement, so it is the
+-- projection OMA.root.2.1.
 open Filter Asymptotics MeasureTheory Set Finset
 open scoped Topology ComplexConjugate
 
@@ -2933,4 +2940,7 @@ private theorem main_proof : type_of% @OMA.S_erdos_222.main :=
 
 end Erdos222Proof
 
-theorem OMA.solution : OMA.R_erdos_222_R1.H1 := Erdos222Proof.dekkm_bound
+theorem OMA.root : type_of% @OMA.S_erdos_222.main := Erdos222Proof.main_proof
+
+/-- Step H1: the corresponding conjunct of the proved root statement. -/
+theorem OMA.solution : OMA.R_erdos_222_R1.H1 := OMA.root.2.1
